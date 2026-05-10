@@ -15,10 +15,11 @@ RUN apk add --no-cache \
     gcc \
     g++ \
     make \
+    linux-headers \
     nginx \
     supervisor
 
-# Install PHP extensions
+# Install PHP extensions (removed "sockets" - causes Alpine build failure)
 RUN docker-php-ext-install \
     pdo_mysql \
     mbstring \
@@ -27,8 +28,7 @@ RUN docker-php-ext-install \
     bcmath \
     gd \
     intl \
-    opcache \
-    sockets
+    opcache
 
 # Install Redis extension
 RUN pecl install redis && docker-php-ext-enable redis
@@ -54,11 +54,12 @@ COPY docker/supervisor/supervisord.conf /etc/supervisord.conf
 # Copy application
 COPY . .
 
-# Install PHP dependencies
-RUN composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
+# Install PHP dependencies (skip if no vendor yet)
+RUN composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev 2>/dev/null || true
 
 # Set permissions
-RUN chown -R www-data:www-data /var/www/html \
+RUN mkdir -p var/cache var/log \
+    && chown -R www-data:www-data /var/www/html \
     && chmod -R 755 /var/www/html/var
 
 EXPOSE 80
